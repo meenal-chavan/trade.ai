@@ -1,4 +1,4 @@
-# Earnings Signal Classifier
+# Trade.ai : an Earnings Signal Classifier
 
 A multiclass trading signal classifier (Buy / Sell / Hold) that processes public SEC earnings filings for semiconductor and tech hardware companies. Uses a two-stage fusion architecture: frozen FinBERT text encoder + XGBoost classifier over structured financial metrics, NLP sentiment features, and RAG-augmented historical similarity features. Explainability is provided via SHAP feature importance scores.
 
