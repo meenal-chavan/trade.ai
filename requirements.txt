@@ -1,0 +1,48 @@
+# Data ingestion
+sec-edgar-api>=1.0.0
+yfinance>=0.2.37
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+lxml>=5.1.0
+
+# Text parsing
+langchain>=0.2.0
+langchain-community>=0.2.0
+pypdf>=4.0.0
+unstructured>=0.13.0
+
+# NLP / embeddings
+transformers>=4.40.0
+torch>=2.2.0
+sentence-transformers>=3.0.0
+tokenizers>=0.19.0
+
+# Vector DB
+faiss-cpu>=1.8.0
+
+# ML
+xgboost>=2.0.0
+scikit-learn>=1.4.0
+optuna>=3.6.0
+shap>=0.45.0
+imbalanced-learn>=0.12.0
+
+# Data
+pandas>=2.2.0
+numpy>=1.26.0
+pyarrow>=15.0.0
+
+# API serving
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+pydantic>=2.7.0
+
+# Config & utilities
+pyyaml>=6.0.1
+joblib>=1.4.0
+tqdm>=4.66.0
+python-dotenv>=1.0.1
+
+# Monitoring / plotting
+matplotlib>=3.8.0
+seaborn>=0.13.0

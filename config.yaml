@@ -1,0 +1,92 @@
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  labels_file: data/labels/labels.csv
+  faiss_index: data/processed/faiss.index
+  faiss_metadata: data/processed/faiss_metadata.pkl
+  embedding_cache: data/processed/embeddings_cache.pkl
+
+ingestion:
+  # Primary ticker for inference/testing
+  primary_ticker: NVDA
+  # Sector peers for training (S&P 500 Semiconductors + Tech Hardware)
+  sector_tickers:
+    - NVDA
+    - AMD
+    - INTC
+    - QCOM
+    - AVGO
+    - TXN
+    - AMAT
+    - LRCX
+    - KLAC
+    - MRVL
+    - ON
+    - NXPI
+    - SWKS
+    - QRVO
+    - MPWR
+    - AAPL
+    - MSFT
+    - GOOGL
+    - META
+    - CRM
+    - NOW
+    - SNPS
+    - CDNS
+    - ANSS
+    - FTNT
+  filing_types:
+    - 8-K
+    - 10-Q
+    - 10-K
+  lookback_years: 15
+  edgar_user_agent: "EarningsClassifier meenalchavan2806@gmail.com"
+
+labels:
+  buy_threshold: 0.03       # >3% next-day return → BUY
+  sell_threshold: -0.03     # <-3% next-day return → SELL
+  # else → HOLD
+  label_map:
+    SELL: 0
+    HOLD: 1
+    BUY: 2
+
+processing:
+  chunk_size: 512
+  chunk_overlap: 50
+  sections_to_extract:
+    - mda                   # Management Discussion & Analysis
+    - results_of_operations
+    - risk_factors
+    - guidance
+    - ceo_remarks
+
+features:
+  sentiment_model: ProsusAI/finbert
+  embedding_model: sentence-transformers/all-MiniLM-L6-v2
+  finbert_model: ProsusAI/finbert
+  rag_k: 5                  # number of nearest neighbors to retrieve
+  max_tokens: 512
+
+models:
+  xgb_params:
+    n_estimators: 500
+    max_depth: 6
+    learning_rate: 0.05
+    subsample: 0.8
+    colsample_bytree: 0.8
+    use_label_encoder: false
+    eval_metric: mlogloss
+    random_state: 42
+  optuna_trials: 50
+  model_path: data/processed/xgb_classifier.joblib
+  explainer_path: data/processed/shap_explainer.joblib
+
+training:
+  train_cutoff: "2022-01-01"
+  val_cutoff: "2023-01-01"
+  # test is everything after val_cutoff
+
+monitoring:
+  top_shap_features: 10
