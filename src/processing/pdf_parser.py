@@ -10,15 +10,16 @@ from pathlib import Path
 from typing import Union
 
 import yaml
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_community.document_loaders import PyPDFLoader, UnstructuredHTMLLoader
+from bs4 import BeautifulSoup
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.documents import Document
 
 logger = logging.getLogger(__name__)
 
 
 def _load_config(config_path: str = "config.yaml") -> dict:
-    with open(config_path) as f:
+    with open(config_path, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
@@ -40,14 +41,16 @@ def parse_filing(
     suffix = path.suffix.lower()
     try:
         if suffix == ".pdf":
-            loader = PyPDFLoader(str(path))
-        elif suffix in (".htm", ".html"):
-            loader = UnstructuredHTMLLoader(str(path))
+            docs = PyPDFLoader(str(path)).load()
         else:
-            # Try HTML loader as fallback for .txt/.xml EDGAR files
-            loader = UnstructuredHTMLLoader(str(path))
-
-        docs = loader.load()
+            # Read bytes and decode with UTF-8; fall back to latin-1 for older EDGAR files
+            raw = path.read_bytes()
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                text = raw.decode("latin-1")
+            clean = BeautifulSoup(text, "html.parser").get_text(separator="\n")
+            docs = [Document(page_content=clean, metadata={})]
     except Exception as e:
         logger.error("Failed to load %s: %s", file_path, e)
         return []

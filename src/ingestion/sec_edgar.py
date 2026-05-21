@@ -28,7 +28,7 @@ REQUEST_DELAY = 0.12
 
 
 def _load_config(config_path: str = "config.yaml") -> dict:
-    with open(config_path) as f:
+    with open(config_path, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
@@ -103,12 +103,17 @@ class EdgarClient:
         periods = recent.get("reportDate", [])
         accessions = recent.get("accessionNumber", [])
         primary_docs = recent.get("primaryDocument", [])
+        items_list = recent.get("items") or [""] * len(forms)
 
         records: list[FilingRecord] = []
-        for form, filed, period, acc, doc in zip(forms, dates, periods, accessions, primary_docs):
+        for form, filed, period, acc, doc, items in zip(
+            forms, dates, periods, accessions, primary_docs, items_list
+        ):
             if form not in form_types:
                 continue
             if filed < start_date:
+                continue
+            if form == "8-K" and "2.02" not in items:
                 continue
             records.append(FilingRecord(
                 ticker=ticker,
@@ -124,16 +129,21 @@ class EdgarClient:
         if "files" in data.get("filings", {}):
             for fpage in data["filings"]["files"]:
                 extra = self._fetch_filing_page(cik, fpage["name"])
-                for form, filed, period, acc, doc in zip(
-                    extra.get("form", []),
+                extra_forms = extra.get("form", [])
+                extra_items = extra.get("items") or [""] * len(extra_forms)
+                for form, filed, period, acc, doc, items in zip(
+                    extra_forms,
                     extra.get("filingDate", []),
                     extra.get("reportDate", []),
                     extra.get("accessionNumber", []),
                     extra.get("primaryDocument", []),
+                    extra_items,
                 ):
                     if form not in form_types:
                         continue
                     if filed < start_date:
+                        continue
+                    if form == "8-K" and "2.02" not in items:
                         continue
                     records.append(FilingRecord(
                         ticker=ticker,
@@ -159,19 +169,47 @@ class EdgarClient:
     # Document download
     # ------------------------------------------------------------------
 
+    def _get_exhibit_document(self, cik: str, accession_number: str) -> Optional[str]:
+        """Returns the filename of EX-99.1 in the filing index, or None if not found."""
+        acc_no_dashes = accession_number.replace("-", "")
+        url = (
+            f"{EDGAR_ARCHIVES}/data/{cik.lstrip('0') or cik}"
+            f"/{acc_no_dashes}/{acc_no_dashes}-index.json"
+        )
+        try:
+            resp = self.session.get(url, timeout=15)
+            resp.raise_for_status()
+            index = resp.json()
+            time.sleep(REQUEST_DELAY)
+            for item in index.get("directory", {}).get("item", []):
+                if item.get("type") == "EX-99.1":
+                    return item["name"]
+        except Exception as e:
+            logger.warning("Could not fetch filing index for %s: %s", accession_number, e)
+        return None
+
     def download_filing(self, record: FilingRecord, overwrite: bool = False) -> Optional[str]:
         acc_no_dashes = record.accession_number.replace("-", "")
         dest_dir = self.raw_dir / record.ticker / record.form_type / record.filed_date
         dest_dir.mkdir(parents=True, exist_ok=True)
 
-        dest_file = dest_dir / record.primary_document
+        # For 8-K filings, the earnings content is in Exhibit 99.1, not the primary document
+        doc_to_download = record.primary_document
+        if record.form_type == "8-K":
+            exhibit = self._get_exhibit_document(record.cik, record.accession_number)
+            if exhibit:
+                doc_to_download = exhibit
+            else:
+                logger.warning("No EX-99.1 found for 8-K %s %s", record.ticker, record.filed_date)
+
+        dest_file = dest_dir / doc_to_download
         if dest_file.exists() and not overwrite:
             record.local_path = str(dest_file)
             return str(dest_file)
 
         url = (
             f"{EDGAR_ARCHIVES}/data/{record.cik.lstrip('0') or record.cik}"
-            f"/{acc_no_dashes}/{record.primary_document}"
+            f"/{acc_no_dashes}/{doc_to_download}"
         )
         try:
             resp = self.session.get(url, timeout=60)
@@ -190,7 +228,7 @@ class EdgarClient:
 
     def save_manifest(self, records: list[FilingRecord], path: str = "data/raw/manifest.jsonl") -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             for r in records:
                 f.write(json.dumps(r.__dict__) + "\n")
         logger.info("Manifest saved to %s (%d records)", path, len(records))
@@ -198,7 +236,7 @@ class EdgarClient:
     @staticmethod
     def load_manifest(path: str = "data/raw/manifest.jsonl") -> list[FilingRecord]:
         records = []
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             for line in f:
                 d = json.loads(line)
                 records.append(FilingRecord(**d))

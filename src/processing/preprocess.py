@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 
 def _load_config(config_path: str = "config.yaml") -> dict:
-    with open(config_path) as f:
+    with open(config_path, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
@@ -31,7 +31,7 @@ def preprocess_all(
     overwrite: bool = False,
 ) -> None:
     cfg = _load_config(config_path)
-    labels_df = pd.read_csv(labels_path)
+    labels_df = pd.read_csv(labels_path, encoding="utf-8")
     processed = Path(processed_dir)
     processed.mkdir(parents=True, exist_ok=True)
 
@@ -59,6 +59,14 @@ def preprocess_all(
         raw_text = clean_text(get_full_text(chunks))
         sections = extract_sections(raw_text)
 
+        if not sections.get("mda") and not sections.get("results_of_operations"):
+            logger.warning(
+                "No earnings content (mda/results_of_operations) for %s %s — skipping",
+                row["ticker"], row["filing_date"],
+            )
+            skipped += 1
+            continue
+
         with open(out_file, "w", encoding="utf-8") as f:
             json.dump(sections, f, ensure_ascii=False, indent=2)
         done += 1
@@ -70,5 +78,20 @@ def preprocess_all(
 
 
 if __name__ == "__main__":
+    import argparse
+
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    preprocess_all()
+
+    parser = argparse.ArgumentParser(description="Preprocess SEC filings into section JSON files.")
+    parser.add_argument("--overwrite", action="store_true", help="Re-process files that already exist.")
+    parser.add_argument("--labels", default="data/labels/labels.csv", metavar="PATH")
+    parser.add_argument("--processed-dir", default="data/processed", metavar="PATH")
+    parser.add_argument("--config", default="config.yaml", metavar="PATH")
+    args = parser.parse_args()
+
+    preprocess_all(
+        labels_path=args.labels,
+        processed_dir=args.processed_dir,
+        config_path=args.config,
+        overwrite=args.overwrite,
+    )

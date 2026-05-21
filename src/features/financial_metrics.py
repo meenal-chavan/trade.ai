@@ -162,7 +162,7 @@ FINANCIAL_FEATURE_NAMES = [
     "net_income_yoy_growth",
     "guidance_flag",
     "forward_looking_ratio",
-    "uncertainty_count",
+    "uncertainty_ratio",
 ]
 
 
@@ -237,5 +237,5 @@ def build_financial_features(
         "net_income_yoy_growth": _to_float(ni_yoy),
         "guidance_flag": float(guidance_flag),
         "forward_looking_ratio": _to_float(text_signals["forward_looking_ratio"]),
-        "uncertainty_count": float(text_signals["uncertainty_count"]),
+        "uncertainty_ratio": _to_float(text_signals["uncertainty_ratio"]),
     }

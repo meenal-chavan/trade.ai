@@ -30,7 +30,7 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 
 
 def _load_config(config_path: str = "config.yaml") -> dict:
-    with open(config_path) as f:
+    with open(config_path, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
@@ -65,7 +65,7 @@ def build_dataset(
             skipped += 1
             continue
 
-        with open(sections_file) as f:
+        with open(sections_file, encoding="utf-8") as f:
             sections = json.load(f)
 
         mda_text = sections.get("mda", "")

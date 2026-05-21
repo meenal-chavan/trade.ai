@@ -19,7 +19,7 @@ FINBERT_MODEL = "ProsusAI/finbert"
 LABELS = ["positive", "negative", "neutral"]
 
 # Sections to score; each produces 3 features (pos, neg, neu)
-SENTIMENT_SECTIONS = ["mda", "results_of_operations", "guidance", "risk_factors", "ceo_remarks"]
+SENTIMENT_SECTIONS = ["mda", "results_of_operations", "guidance", "risk_factors"]
 
 SENTIMENT_FEATURE_NAMES = [
     f"{section}_{label}"

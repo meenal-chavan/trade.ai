@@ -30,7 +30,7 @@ RAG_FEATURE_NAMES = [
 
 
 def _load_config(config_path: str = "config.yaml") -> dict:
-    with open(config_path) as f:
+    with open(config_path, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
@@ -198,14 +198,14 @@ def build_index_from_labels(
     import pandas as pd
 
     cfg = _load_config(config_path)
-    labels_df = pd.read_csv(labels_path)
+    labels_df = pd.read_csv(labels_path, encoding="utf-8")
 
     entries: list[tuple[str, IndexEntry]] = []
     for _, row in labels_df.iterrows():
         sections_file = Path(processed_dir) / f"{row['ticker']}_{row['filing_date']}_sections.json"
         if not sections_file.exists():
             continue
-        with open(sections_file) as f:
+        with open(sections_file, encoding="utf-8") as f:
             sections = json.load(f)
         mda_text = sections.get("mda", "")
         if not mda_text.strip():

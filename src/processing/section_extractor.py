@@ -88,6 +88,9 @@ UNCERTAINTY_PATTERNS = [
 ]
 
 
+MIN_SECTION_CHARS = 150  # shorter than this → likely a TOC entry, skip it
+
+
 def extract_sections(text: str) -> dict[str, str]:
     """
     Given the full text of a filing, returns a dict mapping section name
@@ -99,29 +102,37 @@ def extract_sections(text: str) -> dict[str, str]:
 
     for section_name, patterns in SECTION_PATTERNS.items():
         for pattern in patterns:
-            match = re.search(pattern, text_lower)
-            if not match:
-                continue
+            for match in re.finditer(pattern, text_lower):
+                start = match.start()
+                end = _find_section_end(text_lower, start + len(match.group()))
+                content = text[start:end].strip()
+                if len(content) >= MIN_SECTION_CHARS:
+                    sections[section_name] = content
+                    break  # first substantive match wins
+            if sections[section_name]:
+                break  # pattern found content; skip remaining patterns
 
-            start = match.start()
-            # Find next section boundary to bound extraction (~5000 chars max)
-            end = _find_section_end(text_lower, start + len(match.group()), max_chars=5000)
-            sections[section_name] = text[start:end].strip()
-            break  # first matching pattern wins
-
+    if not sections.get("mda") and not sections.get("results_of_operations"):
+        logger.warning(
+            "extract_sections: no mda or results_of_operations found — "
+            "filing may not be an earnings release"
+        )
     return sections
 
 
-def _find_section_end(text_lower: str, from_pos: int, max_chars: int = 5000) -> int:
+def _find_section_end(text_lower: str, from_pos: int, max_chars: int = 50000) -> int:
     """
     Searches for the next section header after from_pos to bound the extraction.
+    Markers must appear at the start of a line to avoid cutting off mid-sentence
+    references (e.g. "our liquidity and capital resources").
     Returns the position of the next header, or from_pos + max_chars if not found.
     """
     search_end = min(from_pos + max_chars, len(text_lower))
     best_end = search_end
+    window = text_lower[from_pos:search_end]
 
     for marker in NEXT_SECTION_MARKERS:
-        m = re.search(marker, text_lower[from_pos:search_end])
+        m = re.search(r"(?:^|\n)\s*" + marker, window, re.MULTILINE)
         if m:
             candidate = from_pos + m.start()
             if candidate < best_end:
@@ -152,7 +163,7 @@ def compute_text_signals(text: str) -> dict[str, float]:
 
     return {
         "forward_looking_ratio": fl_count / len(sentences),
-        "uncertainty_count": unc_count,
+        "uncertainty_ratio": unc_count / len(sentences),
     }
 
 
