@@ -209,7 +209,19 @@ class EdgarClient:
 # CLI entry point
 # ------------------------------------------------------------------
 
-def run_ingestion(config_path: str = "config.yaml") -> list[FilingRecord]:
+def run_ingestion(
+    config_path: str = "config.yaml",
+    tickers: Optional[list[str]] = None,
+    quarters: Optional[int] = None,
+) -> list[FilingRecord]:
+    """
+    Download filings and write manifest.jsonl.
+
+    Args:
+        tickers:  Override the sector_tickers list from config (e.g. ["AAPL"]).
+        quarters: How many quarters back to fetch (overrides lookback_years).
+                  5 quarters ≈ 15 months.
+    """
     cfg = _load_config(config_path)
     ing = cfg["ingestion"]
     client = EdgarClient(
@@ -217,15 +229,25 @@ def run_ingestion(config_path: str = "config.yaml") -> list[FilingRecord]:
         raw_dir=cfg["data"]["raw_dir"],
     )
 
-    lookback_date = (
-        datetime.today() - timedelta(days=ing["lookback_years"] * 365)
-    ).strftime("%Y-%m-%d")
+    if quarters is not None:
+        lookback_date = (
+            datetime.today() - timedelta(days=quarters * 91)
+        ).strftime("%Y-%m-%d")
+    else:
+        lookback_date = (
+            datetime.today() - timedelta(days=ing["lookback_years"] * 365)
+        ).strftime("%Y-%m-%d")
 
-    all_records: list[FilingRecord] = []
-    tickers = ing["sector_tickers"]
+    active_tickers = tickers if tickers else ing["sector_tickers"]
     form_types = ing["filing_types"]
 
-    for ticker in tickers:
+    logger.info(
+        "Fetching %s for tickers %s since %s",
+        form_types, active_tickers, lookback_date,
+    )
+
+    all_records: list[FilingRecord] = []
+    for ticker in active_tickers:
         logger.info("Processing ticker: %s", ticker)
         records = client.get_filings(ticker, form_types, lookback_date)
         for rec in records:
@@ -239,5 +261,29 @@ def run_ingestion(config_path: str = "config.yaml") -> list[FilingRecord]:
 
 
 if __name__ == "__main__":
+    import argparse
+
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    run_ingestion()
+
+    parser = argparse.ArgumentParser(description="Download SEC EDGAR filings.")
+    parser.add_argument(
+        "--tickers", nargs="+", metavar="TICKER",
+        help="One or more ticker symbols (e.g. --tickers AAPL MSFT). "
+             "Defaults to the full sector list in config.yaml.",
+    )
+    parser.add_argument(
+        "--quarters", type=int, metavar="N",
+        help="How many quarters back to fetch (e.g. --quarters 5). "
+             "Overrides lookback_years in config.yaml.",
+    )
+    parser.add_argument(
+        "--config", default="config.yaml", metavar="PATH",
+        help="Path to config file (default: config.yaml).",
+    )
+    args = parser.parse_args()
+
+    run_ingestion(
+        config_path=args.config,
+        tickers=args.tickers,
+        quarters=args.quarters,
+    )

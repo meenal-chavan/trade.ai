@@ -194,11 +194,27 @@ Run these steps in sequence to go from raw data to a live prediction server.
 
 ### Step 1 — Download SEC filings
 
-Downloads 8-K, 10-Q, and 10-K filings for all tickers in `config.yaml` over the configured lookback window (default: 15 years).
+Downloads 8-K, 10-Q, and 10-K filings and writes `data/raw/manifest.jsonl`.
 
+**Full training universe** (all tickers in `config.yaml`, 15-year lookback):
 ```bash
 python -m src.ingestion.sec_edgar
 ```
+
+**Quick start — single ticker, limited history** (recommended for first runs):
+```bash
+# Last 5 quarters of Apple filings only
+python -m src.ingestion.sec_edgar --tickers AAPL --quarters 5
+
+# Multiple tickers, last 8 quarters
+python -m src.ingestion.sec_edgar --tickers AAPL NVDA MSFT --quarters 8
+```
+
+| Flag | Description |
+|---|---|
+| `--tickers TICKER [...]` | One or more ticker symbols. Defaults to `sector_tickers` in `config.yaml`. |
+| `--quarters N` | How many quarters back to fetch (1 quarter ≈ 91 days). Overrides `lookback_years` in config. |
+| `--config PATH` | Path to an alternative config file (default: `config.yaml`). |
 
 Output: `data/raw/{ticker}/{form_type}/{date}/` + `data/raw/manifest.jsonl`
 

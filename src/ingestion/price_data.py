@@ -41,6 +41,10 @@ def get_next_trading_day_return(
         logger.error("yfinance download failed for %s on %s: %s", ticker, filing_date, e)
         return None
 
+    # yfinance >= 0.2.18 returns MultiIndex columns (e.g. ("Close", "NVDA")) for single-ticker downloads
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+
     if df.empty:
         logger.warning("No price data for %s around %s", ticker, filing_date)
         return None
@@ -94,6 +98,13 @@ def generate_labels(
     buy_thr = cfg["labels"]["buy_threshold"]
     sell_thr = cfg["labels"]["sell_threshold"]
     label_map = cfg["labels"]["label_map"]
+
+    if not Path(manifest_path).exists():
+        raise FileNotFoundError(
+            f"Manifest not found: {manifest_path}\n"
+            "Run SEC EDGAR ingestion first:\n"
+            "  python -m src.ingestion.sec_edgar"
+        )
 
     from src.ingestion.sec_edgar import EdgarClient
     records = EdgarClient.load_manifest(manifest_path)
